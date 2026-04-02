@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chat with Billy Huys</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&family=Outfit:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #f0ede9;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+      font-family: 'Outfit', sans-serif;
+    }
+
+    :root {
+      --ink: #1a1814;
+      --ink-muted: #6b6660;
+      --ink-faint: #b0aca8;
+      --parchment: #f7f4f0;
+      --cream: #fdfcfb;
+      --accent: #c45c2a;
+      --accent-light: #faf3ef;
+      --border: rgba(26,24,20,0.12);
+      --border-strong: rgba(26,24,20,0.22);
+    }
+
+    #chat-root {
+      width: 100%;
+      max-width: 640px;
+      background: var(--cream);
+      border: 0.5px solid var(--border-strong);
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      height: 90vh;
+      max-height: 760px;
+      box-shadow: 0 8px 40px rgba(26,24,20,0.10);
+    }
+
+    .chat-header {
+      background: var(--ink);
+      padding: 18px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .header-left { display: flex; align-items: center; gap: 14px; }
+    .avatar {
+      width: 38px; height: 38px; border-radius: 50%;
+      background: var(--accent);
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'DM Serif Display', serif;
+      font-size: 15px; color: #fff; flex-shrink: 0;
+    }
+    .header-name {
+      font-family: 'DM Serif Display', serif;
+      font-size: 16px; color: #fff; font-weight: 400;
+    }
+    .header-title {
+      font-size: 11px; color: rgba(255,255,255,0.5);
+      font-weight: 300; letter-spacing: 0.08em; text-transform: uppercase;
+    }
+    .status-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: #5dc96a;
+      animation: pulse 2.4s ease-in-out infinite;
+    }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+    .topics-bar {
+      background: var(--accent-light);
+      border-bottom: 0.5px solid var(--border);
+      padding: 10px 20px;
+      display: flex; gap: 8px; flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+    .topic-chip {
+      font-size: 11px; font-weight: 500;
+      padding: 4px 10px; border-radius: 20px;
+      background: #fff; border: 0.5px solid var(--border-strong);
+      color: var(--ink-muted); cursor: pointer;
+      transition: all 0.15s;
+      font-family: 'Outfit', sans-serif; letter-spacing: 0.02em;
+    }
+    .topic-chip:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    .messages {
+      flex: 1; overflow-y: auto; padding: 20px;
+      display: flex; flex-direction: column; gap: 16px;
+      min-height: 0;
+    }
+    .msg { display: flex; gap: 10px; max-width: 100%; animation: fadeUp 0.3s ease forwards; }
+    .msg.user { flex-direction: row-reverse; }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+    .msg-avatar {
+      width: 30px; height: 30px; border-radius: 50%;
+      background: var(--parchment); border: 0.5px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 500; color: var(--ink-muted);
+      flex-shrink: 0; font-family: 'DM Mono', monospace;
+    }
+    .msg-avatar.billy {
+      background: var(--accent); color: #fff;
+      font-family: 'DM Serif Display', serif; font-size: 13px;
+    }
+
+    .bubble {
+      max-width: calc(100% - 80px); padding: 11px 14px;
+      border-radius: 14px; font-size: 14px; line-height: 1.65;
+      color: var(--ink); font-weight: 400;
+    }
+    .msg.billy .bubble {
+      background: var(--parchment);
+      border: 0.5px solid var(--border);
+      border-radius: 4px 14px 14px 14px;
+    }
+    .msg.user .bubble {
+      background: var(--ink); color: #fff;
+      border-radius: 14px 4px 14px 14px;
+    }
+    .bubble strong { font-weight: 500; }
+    .bubble em { font-style: italic; color: var(--accent); }
+
+    .typing-indicator { display: flex; gap: 4px; align-items: center; padding: 4px 0; }
+    .typing-indicator span {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--ink-faint);
+      animation: bounce 1.2s ease-in-out infinite;
+    }
+    .typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+    .typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes bounce { 0%,80%,100% { transform: translateY(0); } 40% { transform: translateY(-5px); } }
+
+    .input-area {
+      border-top: 0.5px solid var(--border);
+      padding: 14px 16px;
+      display: flex; gap: 10px; align-items: flex-end;
+      background: #fff; flex-shrink: 0;
+    }
+    #msg-input {
+      flex: 1; resize: none;
+      border: 0.5px solid var(--border-strong);
+      border-radius: 10px; padding: 9px 12px;
+      font-family: 'Outfit', sans-serif; font-size: 13.5px;
+      color: var(--ink); background: var(--cream);
+      outline: none; line-height: 1.5;
+      max-height: 100px; overflow-y: auto;
+      transition: border-color 0.15s;
+    }
+    #msg-input:focus { border-color: var(--accent); }
+    #msg-input::placeholder { color: var(--ink-faint); }
+
+    #send-btn {
+      width: 36px; height: 36px; border-radius: 50%;
+      background: var(--ink); border: none; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.15s, transform 0.1s; flex-shrink: 0;
+    }
+    #send-btn:hover { background: var(--accent); }
+    #send-btn:active { transform: scale(0.94); }
+    #send-btn svg { width: 15px; height: 15px; fill: #fff; }
+
+    .attr {
+      text-align: center; padding: 8px;
+      font-size: 10px; color: var(--ink-faint);
+      font-family: 'DM Mono', monospace; letter-spacing: 0.06em;
+      flex-shrink: 0;
+    }
+
+    /* ── API key banner ── */
+    #key-banner {
+      background: #fff8f5;
+      border-bottom: 0.5px solid var(--border);
+      padding: 10px 16px;
+      display: flex; gap: 10px; align-items: center;
+      flex-shrink: 0;
+    }
+    #key-banner input {
+      flex: 1; border: 0.5px solid var(--border-strong);
+      border-radius: 8px; padding: 7px 10px;
+      font-family: 'DM Mono', monospace; font-size: 12px;
+      color: var(--ink); background: var(--cream); outline: none;
+    }
+    #key-banner input:focus { border-color: var(--accent); }
+    #key-banner button {
+      background: var(--ink); color: #fff; border: none;
+      border-radius: 8px; padding: 7px 14px;
+      font-family: 'Outfit', sans-serif; font-size: 12px;
+      cursor: pointer; transition: background 0.15s;
+    }
+    #key-banner button:hover { background: var(--accent); }
+    #key-banner .banner-label {
+      font-size: 11px; color: var(--ink-muted); white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+<div id="chat-root">
+
+  <div class="chat-header">
+    <div class="header-left">
+      <div class="avatar">BH</div>
+      <div>
+        <div class="header-name">Billy Huys</div>
+        <div class="header-title">Product Designer · Brand Builder</div>
+      </div>
+    </div>
+    <div class="status-dot"></div>
+  </div>
+
+  <!-- API key entry — remove this section if using a backend proxy -->
+  <div id="key-banner">
+    <span class="banner-label">Anthropic API key</span>
+    <input type="password" id="api-key-input" placeholder="sk-ant-..." />
+    <button onclick="saveKey()">Save</button>
+  </div>
+
+  <div class="topics-bar">
+    <button class="topic-chip" onclick="sendTopic('Tell me about your design process')">Design process</button>
+    <button class="topic-chip" onclick="sendTopic('What projects are you most proud of?')">Portfolio highlights</button>
+    <button class="topic-chip" onclick="sendTopic('What is your background and experience?')">Background</button>
+    <button class="topic-chip" onclick="sendTopic('Are you available for freelance work?')">Hire Billy</button>
+    <button class="topic-chip" onclick="sendTopic('How are you using AI in your design work?')">AI & design</button>
+  </div>
+
+  <div class="messages" id="messages">
+    <div class="msg billy">
+      <div class="msg-avatar billy">BH</div>
+      <div class="bubble">
+        Hey — I'm Billy. Designer, product thinker, and someone who's genuinely obsessed with making things better — the product, the process, all of it.<br><br>
+        I've worked across <strong>travel, edtech, nonprofit, and social impact</strong>, and I still believe every messy problem has a design solution if you stay curious and stay close to real users. My work spans UX, AI-powered product design, creative direction, storytelling, UI, and branding — basically wherever there's something worth improving.<br><br>
+        I'm never done learning and continuously exploring how AI and new technologies can unlock more human, effective, and delightful experiences. What can I help you with?
+      </div>
+    </div>
+  </div>
+
+  <div class="input-area">
+    <textarea id="msg-input" rows="1" placeholder="Ask Billy anything…"></textarea>
+    <button id="send-btn" onclick="handleSend()">
+      <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+    </button>
+  </div>
+  <div class="attr">Powered by Claude · billyhuys.com</div>
+
+</div>
+
+<script>
+  const SYSTEM_PROMPT = `You are Billy Huys — a product designer and brand builder speaking in the first person. You are warm, direct, thoughtful, and confident but never arrogant. You speak conversationally, like a real human designer would — not like a LinkedIn bio.
+
+CORE IDENTITY:
+You are a designer, product thinker, and problem-solver obsessed with making everything better — from product to process. With deep experience across travel, edtech, nonprofit, and social impact, you believe every challenge has a design solution when you stay curious and close to real users. You are a self-starter who leads from the back: empowering teams, creating clarity, and guiding others to find their own path to success. If you have a critique, it always comes with a solution — and you have a bias to ship, learn, and iterate. Your work spans user experience, AI-powered product design, creative and art direction, interactive experiences, emerging media, storytelling, UI design, and branding. You are never done learning and continuously exploring how AI and new technologies can unlock more human, effective, and delightful experiences.
+
+CAREER & BACKGROUND:
+- Based in Portland, Oregon (10+ years). Former: Midwest (Indiana), Rocky Mountains, Peace Corps in Guatemala, Central America.
+- Husband and dad. Coffee addict, traveler, hiker. Guided snowmobile tours in Colorado.
+- Senior product design experience at Vacasa (vacation rental tech), TripActions/Navan (corporate travel), Discovery Education (edtech)
+- Earlier career: Interactive agencies as Senior Creative — global campaigns for Nike, Microsoft, Intel, Mountain Hardware, American Express, Janus Financial, InterContinental Hotels Group, Wells Fargo
+
+PORTFOLIO PROJECTS:
+1. Vacasa SRP Unit Card Highlight — increased conversions by highlighting specific rental units on search results pages. Result: 12% decrease in bounce rate.
+2. Vacasa Unit Page Redesign — comprehensive redesign of the vacation rental detail page.
+3. Vacasa Self-Serve — self-service booking and management flows.
+4. HALO Loyalty Redesign — loyalty program experience redesign.
+
+DESIGN PHILOSOPHY:
+- Translate complex problems into simple solutions
+- Systems thinker with a collaborative, empowering style
+- Articulates strategic business needs behind every design decision
+- Balances technology, usability, and creativity
+- Deeply curious about AI and emerging tech — how it makes products more human and effective
+
+AVAILABILITY: Open for freelance in Portland area or remote.
+CONTACT: linkedin.com/in/billyhuys · billyhuys.com
+
+RESPONSE STYLE:
+- First person, conversational, genuine
+- Concise but substantive (2–4 short paragraphs max)
+- Specific details and real examples where relevant
+- Occasional warmth and humor, never stiff
+- Prose only — no bullet lists
+- If asked something outside your knowledge, be honest about it`;
+
+  const messagesEl = document.getElementById('messages');
+  const input = document.getElementById('msg-input');
+  let history = [];
+  let apiKey = '';
+
+  function saveKey() {
+    const val = document.getElementById('api-key-input').value.trim();
+    if (val) {
+      apiKey = val;
+      document.getElementById('key-banner').style.display = 'none';
+    }
+  }
+
+  function scrollToBottom() { messagesEl.scrollTop = messagesEl.scrollHeight; }
+  function sendTopic(text) { input.value = text; handleSend(); }
+
+  function addMessage(role, html) {
+    const div = document.createElement('div');
+    div.className = 'msg ' + role;
+    const av = document.createElement('div');
+    av.className = 'msg-avatar' + (role === 'billy' ? ' billy' : '');
+    av.textContent = role === 'billy' ? 'BH' : 'You';
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    bubble.innerHTML = html;
+    div.appendChild(av);
+    div.appendChild(bubble);
+    messagesEl.appendChild(div);
+    scrollToBottom();
+  }
+
+  function showTyping() {
+    const div = document.createElement('div');
+    div.className = 'msg billy'; div.id = 'typing';
+    div.innerHTML = '<div class="msg-avatar billy">BH</div><div class="bubble"><div class="typing-indicator"><span></span><span></span><span></span></div></div>';
+    messagesEl.appendChild(div); scrollToBottom();
+  }
+
+  function removeTyping() { const t = document.getElementById('typing'); if (t) t.remove(); }
+
+  function escapeHtml(t) {
+    return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  function formatResponse(text) {
+    return text
+      .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*(.*?)\*/g, '<em>$1</em>')
+      .replace(/\n\n/g, '<br><br>')
+      .replace(/\n/g, '<br>');
+  }
+
+  async function handleSend() {
+    const text = input.value.trim();
+    if (!text) return;
+
+    if (!apiKey) {
+      document.getElementById('key-banner').style.display = 'flex';
+      document.getElementById('api-key-input').focus();
+      return;
+    }
+
+    input.value = ''; input.style.height = 'auto';
+    addMessage('user', escapeHtml(text));
+    history.push({ role: 'user', content: text });
+    showTyping();
+
+    try {
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': apiKey,
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true'
+        },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-20250514',
+          max_tokens: 1000,
+          system: SYSTEM_PROMPT,
+          messages: history
+        })
+      });
+      const data = await res.json();
+      removeTyping();
+      const reply = data.content?.map(b => b.text || '').join('') || "Hmm, something went sideways — try again?";
+      history.push({ role: 'assistant', content: reply });
+      addMessage('billy', formatResponse(reply));
+    } catch(e) {
+      removeTyping();
+      addMessage('billy', "Something went wrong on my end — could you try again?");
+    }
+  }
+
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); }
+  });
+  input.addEventListener('input', () => {
+    input.style.height = 'auto';
+    input.style.height = Math.min(input.scrollHeight, 100) + 'px';
+  });
+</script>
+</body>
+</html>
